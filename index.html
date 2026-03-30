@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>World Wide Scholars</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=DM+Sans:wght@400;500;600&display=swap');
+:root{--navy:#1a237e;--blue:#3949ab;--accent:#ff6f00;--light:#f4f6fb;--text:#333;--muted:#666;--card-shadow:0 4px 20px rgba(0,0,0,0.08);--green:#2e7d32;--red:#c62828}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans',sans-serif;background:var(--light);color:var(--text)}
+header{background:linear-gradient(135deg,#1a237e 0%,#3949ab 60%,#5c6bc0 100%);color:white;padding:28px 20px 20px;text-align:center;position:relative;overflow:hidden}
+header::before{content:'';position:absolute;top:-60px;right:-60px;width:220px;height:220px;background:rgba(255,255,255,0.05);border-radius:50%}
+header h1{font-family:'Playfair Display',serif;font-size:2rem;letter-spacing:1px}
+header p{font-size:14px;opacity:.85;margin-top:6px}
+nav{background:white;padding:12px 20px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,0.08);position:sticky;top:0;z-index:100}
+nav a{margin:0 14px;text-decoration:none;color:var(--navy);font-weight:600;font-size:14px;transition:color .2s;cursor:pointer}
+nav a:hover{color:var(--accent)}
+nav a.active{color:var(--accent);border-bottom:2px solid var(--accent);padding-bottom:2px}
+.slider{position:relative;max-width:1000px;height:380px;margin:30px auto;overflow:hidden;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,0.15)}
+.slider img{position:absolute;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1.5s ease-in-out}
+.slider img.active{opacity:1}
+.slider-overlay{position:absolute;bottom:0;left:0;right:0;background:linear-gradient(transparent,rgba(0,0,0,0.6));color:white;padding:30px 24px 20px;z-index:2}
+.slider-overlay h2{font-family:'Playfair Display',serif;font-size:1.5rem}
+.slider-overlay p{font-size:13px;opacity:.9;margin-top:4px}
+.container{max-width:1000px;margin:0 auto;padding:0 16px 40px}
+.section-title{font-family:'Playfair Display',serif;font-size:1.6rem;color:var(--navy);margin:36px 0 16px;display:flex;align-items:center;gap:10px}
+.section-title::after{content:'';flex:1;height:2px;background:linear-gradient(90deg,var(--blue),transparent)}
+.filter-bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px;background:white;padding:16px;border-radius:12px;box-shadow:var(--card-shadow)}
+.filter-bar input,.filter-bar select{padding:10px 14px;border:1.5px solid #e0e0e0;border-radius:8px;font-size:14px;font-family:'DM Sans',sans-serif;flex:1;min-width:150px;outline:none;transition:border-color .2s}
+.filter-bar input:focus,.filter-bar select:focus{border-color:var(--blue)}
+#loading{text-align:center;padding:40px;color:var(--muted);font-size:15px;display:none}
+.spinner{width:36px;height:36px;border:3px solid #e0e0e0;border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 12px}
+@keyframes spin{to{transform:rotate(360deg)}}
+#no-results{text-align:center;padding:40px;color:var(--muted);display:none}
+#scholarships-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px}
+.scholarship-card{background:white;border-radius:14px;padding:22px;box-shadow:var(--card-shadow);border-top:4px solid var(--blue);transition:transform .2s,box-shadow .2s;display:flex;flex-direction:column;gap:10px}
+.scholarship-card:hover{transform:translateY(-4px);box-shadow:0 8px 28px rgba(0,0,0,0.12)}
+.card-header{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.card-header h3{font-size:16px;color:var(--navy);line-height:1.4;flex:1}
+.badge{background:var(--navy);color:white;padding:4px 10px;border-radius:20px;font-size:11px;white-space:nowrap;font-weight:600}
+.description{color:var(--muted);font-size:13px;line-height:1.6;flex:1}
+.card-details{display:flex;flex-wrap:wrap;gap:8px}
+.detail-tag{background:var(--light);color:var(--navy);padding:4px 10px;border-radius:6px;font-size:12px;font-weight:500}
+.deadline-tag{background:#fff3e0;color:#e65100}
+.card-footer{display:flex;gap:10px;margin-top:4px}
+.apply-btn{background:linear-gradient(135deg,var(--navy),var(--blue));color:white;padding:10px 18px;border-radius:8px;text-decoration:none;font-size:13px;font-weight:600;flex:1;text-align:center;transition:opacity .2s}
+.apply-btn:hover{opacity:.88}
+.save-btn{background:transparent;border:1.5px solid var(--blue);color:var(--blue);padding:10px 14px;border-radius:8px;cursor:pointer;font-size:13px;font-family:'DM Sans',sans-serif;transition:background .2s}
+.save-btn:hover{background:#e8eaf6}
+.stats-bar{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:24px}
+.stat-box{background:white;border-radius:12px;padding:18px 24px;flex:1;min-width:140px;text-align:center;box-shadow:var(--card-shadow);border-bottom:3px solid var(--blue)}
+.stat-box .stat-number{font-family:'Playfair Display',serif;font-size:2rem;color:var(--navy)}
+.stat-box .stat-label{font-size:12px;color:var(--muted);margin-top:4px}
+.about-card{background:white;padding:28px;border-radius:14px;box-shadow:var(--card-shadow);margin-bottom:30px;border-left:5px solid var(--accent)}
+.about-card h3{font-family:'Playfair Display',serif;color:var(--navy);margin-bottom:12px}
+.about-card p{color:var(--muted);line-height:1.7;margin-bottom:8px}
+.register-card{background:white;padding:28px;border-radius:14px;box-shadow:var(--card-shadow);margin-bottom:30px}
+.register-card h3{font-family:'Playfair Display',serif;color:var(--navy);margin-bottom:16px}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form-group{display:flex;flex-direction:column;gap:6px}
+.form-group label{font-size:13px;font-weight:600;color:var(--navy)}
+.form-group input,.form-group select{padding:10px 14px;border:1.5px solid #e0e0e0;border-radius:8px;font-size:14px;font-family:'DM Sans',sans-serif;outline:none;transition:border-color .2s}
+.form-group input:focus,.form-group select:focus{border-color:var(--blue)}
+.register-btn{background:linear-gradient(135deg,var(--navy),var(--blue));color:white;border:none;padding:12px 28px;border-radius:8px;font-size:14px;font-family:'DM Sans',sans-serif;font-weight:600;cursor:pointer;margin-top:16px;width:100%;transition:opacity .2s}
+.register-btn:hover{opacity:.88}
+.success-msg{background:#e8f5e9;color:#2e7d32;padding:12px 16px;border-radius:8px;font-size:14px;margin-top:12px;display:none}
+.notification-item{background:#e8f5e9;border-left:4px solid #2e7d32;padding:12px 16px;border-radius:8px;margin-bottom:10px}
+.notification-item p{color:#1b5e20;font-size:14px;margin-bottom:4px}
+.notification-item small{color:#555;font-size:12px}
+.admin-login-card{background:white;padding:28px;border-radius:14px;box-shadow:var(--card-shadow);max-width:400px;margin:40px auto}
+.admin-login-card h3{font-family:'Playfair Display',serif;color:var(--navy);margin-bottom:16px;text-align:center}
+.admin-card{background:white;border-radius:14px;padding:20px;box-shadow:var(--card-shadow);margin-bottom:16px;border-left:4px solid var(--accent)}
+.admin-card h4{color:var(--navy);font-size:16px;margin-bottom:8px}
+.admin-card p{color:var(--muted);font-size:13px;margin-bottom:4px}
+.admin-actions{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+.approve-btn{background:var(--green);color:white;border:none;padding:8px 16px;border-radius:8px;cursor:pointer;font-size:13px;font-family:'DM Sans',sans-serif;font-weight:600}
+.approve-btn:hover{opacity:.85}
+.reject-btn{background:var(--red);color:white;border:none;padding:8px 16px;border-radius:8px;cursor:pointer;font-size:13px;font-family:'DM Sans',sans-serif;font-weight:600}
+.reject-btn:hover{opacity:.85}
+.edit-btn{background:var(--blue);color:white;border:none;padding:8px 16px;border-radius:8px;cursor:pointer;font-size:13px;font-family:'DM Sans',sans-serif;font-weight:600}
+.status-badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600}
+.status-pending{background:#fff3e0;color:#e65100}
+.status-published{background:#e8f5e9;color:#2e7d32}
+.status-rejected{background:#ffebee;color:#c62828}
+.admin-tabs{display:flex;gap:10px;margin-bottom:20px}
+.admin-tab{padding:10px 20px;border-radius:8px;border:1.5px solid var(--blue);color:var(--blue);background:white;cursor:pointer;font-family:'DM Sans',sans-serif;font-weight:600;font-size:14px}
+.admin-tab.active{background:var(--blue);color:white}
+.admin-stats{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:24px}
+.admin-stat{background:white;border-radius:10px;padding:14px 20px;flex:1;min-width:120px;text-align:center;box-shadow:var(--card-shadow)}
+.admin-stat .num{font-size:1.8rem;font-weight:700;color:var(--navy)}
+.admin-stat .lbl{font-size:11px;color:var(--muted)}
+.page{display:none}
+.page.active{display:block}
+footer{background:linear-gradient(135deg,#1a237e,#3949ab);color:white;padding:24px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-top:40px}
+footer .left{flex:1;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+footer .right{flex:1}
+footer .center{flex:1;text-align:center;font-weight:700;font-family:'Playfair Display',serif}
+footer a{color:white;text-decoration:none;opacity:.9}
+footer a:hover{opacity:1}
+footer img{width:20px;height:20px;margin-right:5px;vertical-align:middle}
+.toast{position:fixed;bottom:24px;right:24px;background:var(--navy);color:white;padding:14px 20px;border-radius:10px;font-size:14px;box-shadow:0 4px 20px rgba(0,0,0,0.2);transform:translateY(80px);opacity:0;transition:all .3s ease;z-index:999}
+.toast.show{transform:translateY(0);opacity:1}
+@media(max-width:600px){.form-grid{grid-template-columns:1fr}#scholarships-list{grid-template-columns:1fr}.stats-bar{flex-direction:column}header h1{font-size:1.4rem}.admin-stats{flex-direction:column}}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🌍 World Wide Scholars</h1>
+  <p>Full Scholarship Opportunities for Rwandan Students</p>
+</header>
+
+<nav>
+  <a class="active" onclick="showPage('home',this)">Home</a>
+  <a onclick="showPage('scholarships',this)">Scholarships</a>
+  <a onclick="showPage('register',this)">Register</a>
+  <a onclick="showPage('about',this)">About Us</a>
+  <a onclick="showPage('admin',this)">Admin</a>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<!-- HOME -->
+<div class="page active" id="page-home">
+  <div class="slider">
+    <img src="download.jpg" alt="Graduate 1" class="active">
+    <img src="download.jpg" alt="Graduate 2">
+    <img src="download.jpg" alt="Graduate 3">
+    <div class="slider-overlay">
+      <h2>Your Future Starts Here</h2>
+      <p>Discover full scholarships available to Rwandan students worldwide</p>
+    </div>
+  </div>
+  <div class="container">
+    <div class="stats-bar">
+      <div class="stat-box"><div class="stat-number" id="stat-scholarships">0</div><div class="stat-label">Active Scholarships</div></div>
+      <div class="stat-box"><div class="stat-number" id="stat-universities">41</div><div class="stat-label">Universities Monitored</div></div>
+      <div class="stat-box"><div class="stat-number" id="stat-countries">15+</div><div class="stat-label">Countries</div></div>
+      <div class="stat-box"><div class="stat-number" id="stat-students">0</div><div class="stat-label">Registered Students</div></div>
+    </div>
+    <div class="about-card">
+      <h3>Welcome to World Wide Scholars</h3>
+      <p>We automatically detect and publish full scholarship opportunities from universities around the world — especially those available to Rwandan students.</p>
+      <p>Our AI agent monitors 41 universities and scholarship programs 24/7 so you never miss an opportunity.</p>
+    </div>
+  </div>
+</div>
+
+<!-- SCHOLARSHIPS -->
+<div class="page" id="page-scholarships">
+  <div class="container">
+    <div class="section-title">🎓 Available Scholarships</div>
+    <div class="filter-bar">
+      <input type="text" id="search" placeholder="🔍 Search scholarships...">
+      <select id="filter-country">
+        <option value="">All Countries</option>
+        <option value="Rwanda">Rwanda</option>
+        <option value="UK">UK</option>
+        <option value="USA">USA</option>
+        <option value="Germany">Germany</option>
+        <option value="China">China</option>
+        <option value="Japan">Japan</option>
+        <option value="Turkey">Turkey</option>
+        <option value="Australia">Australia</option>
+        <option value="Hungary">Hungary</option>
+        <option value="France">France</option>
+        <option value="South Korea">South Korea</option>
+      </select>
+      <select id="filter-level">
+        <option value="">All Levels</option>
+        <option value="bachelor">Bachelor</option>
+        <option value="master">Master</option>
+        <option value="phd">PhD</option>
+      </select>
+    </div>
+    <div id="loading"><div class="spinner"></div>Loading scholarships...</div>
+    <div id="scholarships-list"></div>
+    <div id="no-results"><p style="font-size:2rem">🎓</p><p>No scholarships found. Check back soon!</p></div>
+  </div>
+</div>
+
+<!-- REGISTER -->
+<div class="page" id="page-register">
+  <div class="container">
+    <div class="section-title">📝 Student Registration</div>
+    <div class="register-card">
+      <h3>Create Your Account</h3>
+      <p style="color:var(--muted);font-size:14px;margin-bottom:20px">Register to save scholarships and get instant alerts for new opportunities.</p>
+      <div class="form-grid">
+        <div class="form-group"><label>Full Name *</label><input type="text" id="reg-name" placeholder="Your full name"></div>
+        <div class="form-group"><label>Email Address *</label><input type="email" id="reg-email" placeholder="your@email.com"></div>
+        <div class="form-group"><label>Phone Number</label><input type="text" id="reg-phone" placeholder="07XXXXXXXX"></div>
+        <div class="form-group"><label>Education Level</label>
+          <select id="reg-education">
+            <option value="">Select level</option>
+            <option value="high_school">High School</option>
+            <option value="bachelor">Bachelor</option>
+            <option value="master">Master</option>
+            <option value="phd">PhD</option>
+          </select>
+        </div>
+        <div class="form-group" style="grid-column:1/-1"><label>Field of Study</label><input type="text" id="reg-field" placeholder="e.g. Computer Science, Medicine..."></div>
+      </div>
+      <button class="register-btn" onclick="registerStudent()">✅ Register Now</button>
+      <div class="success-msg" id="reg-success">🎉 Registration successful! You will now receive scholarship alerts.</div>
+    </div>
+    <div class="register-card" id="notifications-card" style="display:none">
+      <h3>🔔 Your Scholarship Notifications</h3>
+      <div id="notifications-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ABOUT -->
+<div class="page" id="page-about">
+  <div class="container">
+    <div class="section-title">ℹ️ About Us</div>
+    <div class="about-card">
+      <h3>World Wide Scholars</h3>
+      <p>We are dedicated to helping Rwandan students find full scholarship opportunities from universities around the world.</p>
+      <p>Our AI-powered system monitors 41 universities and scholarship programs 24/7 and automatically publishes new opportunities on this website.</p>
+      <p><strong>📍 Address:</strong> Musanze, Nkotsi, Northern Province</p>
+      <p><strong>📞 Contact:</strong> 0786695724</p>
+      <p><strong>📸 Instagram:</strong> <a href="https://www.instagram.com/worldwidescholar" target="_blank" style="color:var(--blue)">@worldwidescholar</a></p>
+    </div>
+  </div>
+</div>
+
+<!-- ADMIN -->
+<div class="page" id="page-admin">
+  <div class="container">
+    <div id="admin-login-section">
+      <div class="admin-login-card">
+        <h3>🔐 Admin Login</h3>
+        <div class="form-group" style="margin-bottom:12px">
+          <label>Admin Password</label>
+          <input type="password" id="admin-password" placeholder="Enter admin password">
+        </div>
+        <button class="register-btn" onclick="adminLogin()">Login as Admin</button>
+      </div>
+    </div>
+    <div id="admin-dashboard-section" style="display:none">
+      <div class="section-title">🛠️ Admin Dashboard</div>
+      <div class="admin-stats">
+        <div class="admin-stat"><div class="num" id="admin-stat-pending">0</div><div class="lbl">Pending</div></div>
+        <div class="admin-stat"><div class="num" id="admin-stat-published">0</div><div class="lbl">Published</div></div>
+        <div class="admin-stat"><div class="num" id="admin-stat-rejected">0</div><div class="lbl">Rejected</div></div>
+        <div class="admin-stat"><div class="num" id="admin-stat-total-students">0</div><div class="lbl">Students</div></div>
+      </div>
+      <div class="admin-tabs">
+        <button class="admin-tab active" onclick="loadAdminScholarships('pending',this)">⏳ Pending</button>
+        <button class="admin-tab" onclick="loadAdminScholarships('published',this)">✅ Published</button>
+        <button class="admin-tab" onclick="loadAdminScholarships('rejected',this)">❌ Rejected</button>
+      </div>
+      <div id="admin-scholarships-list"></div>
+      <button class="reject-btn" onclick="adminLogout()" style="margin-top:20px">Logout</button>
+    </div>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<footer>
+  <div class="left">
+    <img src="b2.jpg" alt="Instagram">
+    <a href="https://www.instagram.com/worldwidescholar" target="_blank">world wide scholar</a>
+    &nbsp;
+    <img src="b1.png" alt="WhatsApp">
+    0786695724
+  </div>
+  <div class="center">We are Success Group</div>
+  <div class="right" style="text-align:right">&copy; 2026 World Wide Scholars</div>
+</footer>
+
+<script>
+const SUPABASE_URL = 'https://djmnjznfdklfvqnfxfaw.supabase.co'
+const SUPABASE_KEY = 'sb_publishable_LKiXksepfT-qGY5EPns2Uw_BKmugH_7'
+
+// ⚠️ CHANGE THIS PASSWORD TO SOMETHING ONLY YOU KNOW
+const ADMIN_PASSWORD = 'WorldWideScholars2026!'
+
+const { createClient } = supabase
+const db = createClient(SUPABASE_URL, SUPABASE_KEY)
+
+// SLIDER
+let slides = document.querySelectorAll('.slider img'), current = 0
+function showNextSlide() {
+  slides[current].classList.remove('active')
+  current = (current + 1) % slides.length
+  slides[current].classList.add('active')
+}
+setInterval(showNextSlide, 4000)
+
+// NAVIGATION
+function showPage(page, link) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'))
+  document.querySelectorAll('nav a').forEach(a => a.classList.remove('active'))
+  document.getElementById('page-' + page).classList.add('active')
+  if (link) link.classList.add('active')
+  if (page === 'scholarships') loadScholarships()
+  if (page === 'home') loadStats()
+  if (page === 'admin') checkAdminSession()
+}
+
+// TOAST
+function showToast(msg) {
+  const t = document.getElementById('toast')
+  t.textContent = msg
+  t.classList.add('show')
+  setTimeout(() => t.classList.remove('show'), 3500)
+}
+
+// STATS
+async function loadStats() {
+  const { count: s } = await db.from('scholarships').select('*', { count: 'exact', head: true }).eq('status', 'published')
+  const { count: st } = await db.from('students').select('*', { count: 'exact', head: true })
+  if (s !== null) document.getElementById('stat-scholarships').textContent = s
+  if (st !== null) document.getElementById('stat-students').textContent = st
+}
+
+// LOAD SCHOLARSHIPS
+let allScholarships = []
+async function loadScholarships() {
+  document.getElementById('loading').style.display = 'block'
+  document.getElementById('scholarships-list').innerHTML = ''
+  document.getElementById('no-results').style.display = 'none'
+  const { data, error } = await db.from('scholarships').select('*').eq('status', 'published').order('created_at', { ascending: false })
+  document.getElementById('loading').style.display = 'none'
+  if (error) { showToast('Error loading scholarships.'); return }
+  allScholarships = data || []
+  displayScholarships(allScholarships)
+}
+
+function displayScholarships(list) {
+  const container = document.getElementById('scholarships-list')
+  const noResults = document.getElementById('no-results')
+  container.innerHTML = ''
+  if (!list || list.length === 0) { noResults.style.display = 'block'; return }
+  noResults.style.display = 'none'
+  list.forEach(s => {
+    const card = document.createElement('div')
+    card.className = 'scholarship-card'
+    card.innerHTML = `
+      <div class="card-header"><h3>${s.title}</h3><span class="badge">${s.country || 'International'}</span></div>
+      <p class="description">${s.description || 'Click Apply Now for full details.'}</p>
+      <div class="card-details">
+        <span class="detail-tag">🎓 ${s.level || 'Any level'}</span>
+        <span class="detail-tag">📚 ${s.field || 'Any field'}</span>
+        <span class="detail-tag deadline-tag">📅 ${s.deadline ? new Date(s.deadline).toDateString() : 'Open'}</span>
+      </div>
+      <div class="card-footer">
+        <a href="${s.link || '#'}" target="_blank" class="apply-btn">Apply Now →</a>
+        <button onclick="saveScholarship('${s.id}')" class="save-btn">🔖</button>
+      </div>`
+    container.appendChild(card)
+  })
+}
+
+function filterScholarships() {
+  const query = document.getElementById('search').value.toLowerCase()
+  const country = document.getElementById('filter-country').value
+  const level = document.getElementById('filter-level').value
+  const filtered = allScholarships.filter(s => {
+    const matchSearch = !query || s.title.toLowerCase().includes(query) || (s.description && s.description.toLowerCase().includes(query))
+    const matchCountry = !country || s.country === country
+    const matchLevel = !level || s.level === level
+    return matchSearch && matchCountry && matchLevel
+  })
+  displayScholarships(filtered)
+}
+document.getElementById('search').addEventListener('input', filterScholarships)
+document.getElementById('filter-country').addEventListener('change', filterScholarships)
+document.getElementById('filter-level').addEventListener('change', filterScholarships)
+
+async function saveScholarship(scholarshipId) {
+  const studentEmail = localStorage.getItem('student_email')
+  if (!studentEmail) { showToast('Please register first!'); showPage('register', null); return }
+  const { data: student } = await db.from('students').select('id').eq('email', studentEmail).single()
+  if (student) {
+    const { error } = await db.from('saved_scholarships').insert({ student_id: student.id, scholarship_id: scholarshipId })
+    error ? showToast('Already saved!') : showToast('✅ Scholarship saved!')
+  }
+}
+
+async function registerStudent() {
+  const name = document.getElementById('reg-name').value.trim()
+  const email = document.getElementById('reg-email').value.trim()
+  const phone = document.getElementById('reg-phone').value.trim()
+  const education = document.getElementById('reg-education').value
+  const field = document.getElementById('reg-field').value.trim()
+  if (!name || !email) { showToast('Please fill in your name and email!'); return }
+  const { error } = await db.from('students').insert({ full_name: name, email, phone, education_level: education, field_of_study: field, nationality: 'Rwandan', email_alerts: true })
+  if (error) { error.code === '23505' ? showToast('Email already registered!') : showToast('Error: ' + error.message); return }
+  localStorage.setItem('student_email', email)
+  localStorage.setItem('student_name', name)
+  document.getElementById('reg-success').style.display = 'block'
+  showToast('🎉 Welcome ' + name + '!')
+  loadNotifications(email)
+}
+
+async function loadNotifications(email) {
+  const { data: student } = await db.from('students').select('id').eq('email', email).single()
+  if (!student) return
+  const { data: notifs } = await db.from('notifications').select('*').eq('student_id', student.id).eq('is_read', false).order('sent_at', { ascending: false })
+  if (notifs && notifs.length > 0) {
+    document.getElementById('notifications-card').style.display = 'block'
+    const container = document.getElementById('notifications-list')
+    container.innerHTML = ''
+    notifs.forEach(n => {
+      const item = document.createElement('div')
+      item.className = 'notification-item'
+      item.innerHTML = `<p>🎓 ${n.message}</p><small>${new Date(n.sent_at).toDateString()}</small>`
+      container.appendChild(item)
+    })
+    showToast('🔔 You have ' + notifs.length + ' new notifications!')
+  }
+}
+
+db.channel('new-scholarships')
+  .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'scholarships', filter: 'status=eq.published' },
+    (payload) => { allScholarships.unshift(payload.new); displayScholarships(allScholarships); showToast('🎓 New scholarship just added!'); loadStats() })
+  .subscribe()
+
+// ADMIN
+function adminLogin() {
+  const password = document.getElementById('admin-password').value
+  if (password === ADMIN_PASSWORD) {
+    localStorage.setItem('admin_logged_in', 'true')
+    document.getElementById('admin-login-section').style.display = 'none'
+    document.getElementById('admin-dashboard-section').style.display = 'block'
+    loadAdminStats()
+    loadAdminScholarships('pending', document.querySelector('.admin-tab'))
+    showToast('✅ Welcome Admin!')
+  } else {
+    showToast('❌ Wrong password!')
+  }
+}
+
+function adminLogout() {
+  localStorage.removeItem('admin_logged_in')
+  document.getElementById('admin-login-section').style.display = 'block'
+  document.getElementById('admin-dashboard-section').style.display = 'none'
+  showToast('Logged out successfully')
+}
+
+function checkAdminSession() {
+  if (localStorage.getItem('admin_logged_in') === 'true') {
+    document.getElementById('admin-login-section').style.display = 'none'
+    document.getElementById('admin-dashboard-section').style.display = 'block'
+    loadAdminStats()
+    loadAdminScholarships('pending', document.querySelector('.admin-tab'))
+  }
+}
+
+async function loadAdminStats() {
+  const { count: p } = await db.from('scholarships').select('*', { count: 'exact', head: true }).eq('status', 'pending')
+  const { count: pub } = await db.from('scholarships').select('*', { count: 'exact', head: true }).eq('status', 'published')
+  const { count: r } = await db.from('scholarships').select('*', { count: 'exact', head: true }).eq('status', 'rejected')
+  const { count: st } = await db.from('students').select('*', { count: 'exact', head: true })
+  if (p !== null) document.getElementById('admin-stat-pending').textContent = p
+  if (pub !== null) document.getElementById('admin-stat-published').textContent = pub
+  if (r !== null) document.getElementById('admin-stat-rejected').textContent = r
+  if (st !== null) document.getElementById('admin-stat-total-students').textContent = st
+}
+
+async function loadAdminScholarships(status, tabEl) {
+  document.querySelectorAll('.admin-tab').forEach(t => t.classList.remove('active'))
+  if (tabEl) tabEl.classList.add('active')
+  const container = document.getElementById('admin-scholarships-list')
+  container.innerHTML = '<p style="color:var(--muted);padding:20px">Loading...</p>'
+  const { data, error } = await db.from('scholarships').select('*').eq('status', status).order('created_at', { ascending: false })
+  container.innerHTML = ''
+  if (error || !data || data.length === 0) {
+    container.innerHTML = `<p style="color:var(--muted);padding:20px;text-align:center">No ${status} scholarships found.</p>`
+    return
+  }
+  data.forEach(s => {
+    const card = document.createElement('div')
+    card.className = 'admin-card'
+    card.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px">
+        <h4>${s.title}</h4>
+        <span class="status-badge status-${s.status}">${s.status}</span>
+      </div>
+      <p>🌍 ${s.country || 'Unknown'} | 🎓 ${s.level || 'Any'} | 📅 ${s.deadline || 'Open'}</p>
+      <p style="margin-top:6px">${s.description || 'No description'}</p>
+      <p style="margin-top:4px"><a href="${s.link || '#'}" target="_blank" style="color:var(--blue)">🔗 View Application Link</a></p>
+      <p style="font-size:12px;color:var(--muted);margin-top:4px">Source: ${s.source || 'Manual'} | Added: ${new Date(s.created_at).toDateString()}</p>
+      <div class="admin-actions">
+        ${s.status !== 'published' ? `<button class="approve-btn" onclick="updateScholarship('${s.id}','published')">✅ Approve & Publish</button>` : ''}
+        ${s.status !== 'rejected' ? `<button class="reject-btn" onclick="updateScholarship('${s.id}','rejected')">❌ Reject</button>` : ''}
+        ${s.status !== 'pending' ? `<button class="edit-btn" onclick="updateScholarship('${s.id}','pending')">↩️ Move to Pending</button>` : ''}
+      </div>`
+    container.appendChild(card)
+  })
+}
+
+async function updateScholarship(id, status) {
+  const { error } = await db.from('scholarships').update({ status }).eq('id', id)
+  if (error) { showToast('Error updating!'); return }
+  const msgs = { published: '✅ Published! Students notified!', rejected: '❌ Scholarship rejected', pending: '↩️ Moved to pending' }
+  showToast(msgs[status])
+  loadAdminStats()
+  const activeTab = document.querySelector('.admin-tab.active')
+  const cur = activeTab ? (activeTab.textContent.includes('Pending') ? 'pending' : activeTab.textContent.includes('Published') ? 'published' : 'rejected') : 'pending'
+  loadAdminScholarships(cur, activeTab)
+}
+
+loadStats()
+</script>
+</body>
+</html>
